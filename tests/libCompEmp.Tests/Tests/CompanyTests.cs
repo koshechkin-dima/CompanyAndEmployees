@@ -27,9 +27,13 @@ public class CompanyTests
         var repo = new Repository(context);
         using var factory = new CEFactory(repo);
         repo.FactoryRegistration(factory);
-        var original = Assert.IsType<Company>(repo.AddCompany("Original Name"));
-        var updated = new Company(original.Name, context.Companies.First().Id);
-        updated.Name = "Updated Name";
+        repo.AddCompany("First Company");
+        repo.AddCompany("Original Name");
+        repo.AddCompany("Last Company");
+        var firstId = context.Companies.Single(c => c.Name == "First Company").Id;
+        var targetId = context.Companies.Single(c => c.Name == "Original Name").Id;
+        var lastId = context.Companies.Single(c => c.Name == "Last Company").Id;
+        var updated = new Company("Updated Name", targetId);
 
         // Act
         var result = repo.UpdateCompany(updated);
@@ -37,7 +41,13 @@ public class CompanyTests
         // Assert
         Assert.NotNull(result);
         Assert.Equal("Updated Name", result.Name);
-        Assert.Equal("Updated Name", context.Companies.First().Name);
+        Assert.Equal(targetId, result.Id);
+        Assert.Equal(new[]
+        {
+            (firstId, "First Company"),
+            (targetId, "Updated Name"),
+            (lastId, "Last Company")
+        }, context.Companies.Select(c => (c.Id, c.Name)));
     }
 
     [Fact]
@@ -48,7 +58,12 @@ public class CompanyTests
         var repo = new Repository(context);
         using var factory = new CEFactory(repo);
         repo.FactoryRegistration(factory);
-        var company = Assert.IsType<Company>(repo.AddCompany("Test"));
+        repo.AddCompany("First Company");
+        repo.AddCompany("Target Company");
+        repo.AddCompany("Last Company");
+        var firstId = context.Companies.Single(c => c.Name == "First Company").Id;
+        var company = context.Companies.Single(c => c.Name == "Target Company");
+        var lastId = context.Companies.Single(c => c.Name == "Last Company").Id;
         var countBefore = context.Companies.Count;
 
         // Act
@@ -56,6 +71,8 @@ public class CompanyTests
 
         // Assert
         Assert.Equal(countBefore - 1, context.Companies.Count);
+        Assert.Equal(new[] { (firstId, "First Company"), (lastId, "Last Company") },
+            context.Companies.Select(c => (c.Id, c.Name)));
     }
 
     [Fact]
@@ -101,14 +118,16 @@ public class CompanyTests
         var repo = new Repository(context);
         using var factory = new CEFactory(repo);
         repo.FactoryRegistration(factory);
+        repo.AddCompany("Other Company");
         repo.AddCompany("Test");
-        var id = context.Companies.First().Id;
+        var id = context.Companies.Single(c => c.Name == "Test").Id;
 
         // Act
         var result = repo.GetCompany(id);
 
         // Assert
         Assert.NotNull(result);
+        Assert.Equal(id, result.Id);
         Assert.Equal("Test", result.Name);
     }
 

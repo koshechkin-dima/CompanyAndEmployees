@@ -38,6 +38,7 @@ public class EmployeeTests
         Assert.NotNull(result);
         Assert.Equal("John Doe", result.Name);
         Assert.Equal(companyId, result.CompanyId);
+        Assert.Equal("John Doe", Assert.Single(context.Companies.Single(c => c.Id == companyId).Employees).Name);
     }
 
     [Fact]
@@ -48,8 +49,9 @@ public class EmployeeTests
         var repo = new Repository(context);
         using var factory = new CEFactory(repo);
         repo.FactoryRegistration(factory);
-        var company = Assert.IsType<Company>(repo.AddCompany("Test"));
-        var companyId = context.Companies.First().Id;
+        repo.AddCompany("Test");
+        var company = context.Companies.Single(c => c.Name == "Test");
+        var companyId = company.Id;
         repo.AddEmployee("Old Employee", companyId);
         var employees = new List<Employee>
         {
@@ -74,11 +76,18 @@ public class EmployeeTests
         var repo = new Repository(context);
         using var factory = new CEFactory(repo);
         repo.FactoryRegistration(factory);
-        var company = Assert.IsType<Company>(repo.AddCompany("Test"));
-        var companyId = context.Companies.First().Id;
-        var original = Assert.IsType<Employee>(repo.AddEmployee("Original Name", companyId));
-        var updated = new Employee(original.Name, original.Id, company);
-        updated.Name = "Updated Name";
+        repo.AddCompany("Test");
+        repo.AddCompany("Other Company");
+        var company = context.Companies.Single(c => c.Name == "Test");
+        var otherCompany = context.Companies.Single(c => c.Name == "Other Company");
+        repo.AddEmployee("First", company.Id);
+        repo.AddEmployee("Original Name", company.Id);
+        repo.AddEmployee("Last", company.Id);
+        repo.AddEmployee("Other Employee", otherCompany.Id);
+        var firstId = company.Employees.Single(e => e.Name == "First").Id;
+        var targetId = company.Employees.Single(e => e.Name == "Original Name").Id;
+        var lastId = company.Employees.Single(e => e.Name == "Last").Id;
+        var updated = new Employee("Updated Name", targetId, company);
 
         // Act
         var result = repo.UpdateEmployee(updated, company);
@@ -86,7 +95,10 @@ public class EmployeeTests
         // Assert
         Assert.NotNull(result);
         Assert.Equal("Updated Name", result.Name);
-        Assert.Equal("Updated Name", company.Employees.Single().Name);
+        Assert.Equal(targetId, result.Id);
+        Assert.Equal(new[] { (firstId, "First"), (targetId, "Updated Name"), (lastId, "Last") },
+            company.Employees.Select(e => (e.Id, e.Name)));
+        Assert.Equal("Other Employee", Assert.Single(otherCompany.Employees).Name);
     }
 
     [Fact]
@@ -97,9 +109,17 @@ public class EmployeeTests
         var repo = new Repository(context);
         using var factory = new CEFactory(repo);
         repo.FactoryRegistration(factory);
-        var company = Assert.IsType<Company>(repo.AddCompany("Test"));
-        var companyId = context.Companies.First().Id;
-        var employee = Assert.IsType<Employee>(repo.AddEmployee("John Doe", companyId));
+        repo.AddCompany("Test");
+        repo.AddCompany("Other Company");
+        var company = context.Companies.Single(c => c.Name == "Test");
+        var otherCompany = context.Companies.Single(c => c.Name == "Other Company");
+        repo.AddEmployee("First", company.Id);
+        repo.AddEmployee("Target", company.Id);
+        repo.AddEmployee("Last", company.Id);
+        repo.AddEmployee("Other Employee", otherCompany.Id);
+        var firstId = company.Employees.Single(e => e.Name == "First").Id;
+        var employee = company.Employees.Single(e => e.Name == "Target");
+        var lastId = company.Employees.Single(e => e.Name == "Last").Id;
         var countBefore = company.Employees.Count;
 
         // Act
@@ -107,6 +127,9 @@ public class EmployeeTests
 
         // Assert
         Assert.Equal(countBefore - 1, company.Employees.Count);
+        Assert.Equal(new[] { (firstId, "First"), (lastId, "Last") },
+            company.Employees.Select(e => (e.Id, e.Name)));
+        Assert.Equal("Other Employee", Assert.Single(otherCompany.Employees).Name);
     }
 
     [Fact]
@@ -117,8 +140,9 @@ public class EmployeeTests
         var repo = new Repository(context);
         using var factory = new CEFactory(repo);
         repo.FactoryRegistration(factory);
-        var company = Assert.IsType<Company>(repo.AddCompany("Test"));
-        var companyId = context.Companies.First().Id;
+        repo.AddCompany("Test");
+        var company = context.Companies.Single(c => c.Name == "Test");
+        var companyId = company.Id;
         repo.AddEmployee("John", companyId);
         repo.AddEmployee("Jane", companyId);
 
@@ -155,15 +179,20 @@ public class EmployeeTests
         using var factory = new CEFactory(repo);
         repo.FactoryRegistration(factory);
         repo.AddCompany("Test");
-        var companyId = context.Companies.First().Id;
-        var employee = Assert.IsType<Employee>(repo.AddEmployee("John Doe", companyId));
+        var company = context.Companies.Single(c => c.Name == "Test");
+        var companyId = company.Id;
+        repo.AddEmployee("First", companyId);
+        repo.AddEmployee("John Doe", companyId);
+        repo.AddEmployee("Last", companyId);
+        var employeeId = company.Employees.Single(e => e.Name == "John Doe").Id;
 
         // Act
-        var result = repo.GetEmployee(employee.Id, companyId);
+        var result = repo.GetEmployee(employeeId, companyId);
 
         // Assert
         Assert.NotNull(result);
-        Assert.Equal(employee.Id, result.Id);
+        Assert.Equal(employeeId, result.Id);
+        Assert.Equal(companyId, result.CompanyId);
         Assert.Equal("John Doe", result.Name);
     }
 }
